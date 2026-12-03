@@ -3,7 +3,10 @@
 
 from pathlib import Path
 import hashlib
+import os
 import re
+import subprocess
+import tempfile
 import unittest
 
 
@@ -127,6 +130,31 @@ class SensorStackTests(unittest.TestCase):
         self.assertRegex(sensorpd, r"(?m)^Requires=.*\bpd-mapper\.service\b")
         self.assertIn("Restart=no", sensorpd)
 
+    def test_suspend_hook_defers_conflicting_sensor_start_until_after_suspend(self):
+        hook = FILES / "usr/lib/systemd/system-sleep/gts9wifi-sensors-resume"
+        unit = read("usr/lib/systemd/system/gts9wifi-sensors-post-suspend.service")
+        self.assertIn("After=suspend.target", unit)
+        self.assertNotRegex(unit, r"(?m)^(Wants|Requires)=.*gts9wifi-wait-sensor-proxy")
+        self.assertIn(
+            "ExecStart=/usr/bin/systemctl restart --no-block gts9wifi-wait-sensor-proxy.service",
+            unit,
+        )
+        stages = {
+            "pre": "stop gts9wifi-wait-sensor-proxy.service\n",
+            "post": "start --no-block gts9wifi-sensors-post-suspend.service\n",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            systemctl = Path(directory) / "systemctl"
+            systemctl.write_text('#!/bin/sh\nprintf "%s\\n" "$*"\n', encoding="utf-8")
+            systemctl.chmod(0o755)
+            for stage, expected in stages.items():
+                with self.subTest(stage=stage):
+                    run = subprocess.run(
+                        ["/bin/sh", str(hook), stage, "suspend"], check=True,
+                        env={**os.environ, "PATH": directory}, capture_output=True, text=True,
+                    )
+                    self.assertEqual(run.stdout, expected)
+
     def test_ssc_accelerometer_is_exposed_to_standard_sensor_proxy_api(self):
         rules = read("usr/lib/udev/rules.d/61-gts9wifi-sensor-mount-matrix.rules")
         self.assertIn('ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel"', rules)
@@ -148,6 +176,10 @@ class SensorStackTests(unittest.TestCase):
             self.assertTrue((FILES / f"usr/bin/{executable}").is_file(), executable)
         for library in ("libssc.so.2", "libhexagonrpc.so.0.4", "libqrtr.so.1"):
             self.assertTrue((FILES / f"usr/lib/{library}").exists(), library)
+        for soname_link in ("libqrtr.so", "libqrtr.so.1"):
+            link = FILES / "usr/lib" / soname_link
+            self.assertTrue(link.is_symlink(), link)
+            self.assertEqual(link.readlink(), Path("libqrtr.so.1.2"))
 
     def test_sensor_runtime_artifacts_match_the_reviewed_hash_lock(self):
         lock = ROOT / "packages/x810-device-support/SENSOR-SOURCES.lock"

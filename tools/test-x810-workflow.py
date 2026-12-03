@@ -166,6 +166,9 @@ class ArchWorkflowTests(unittest.TestCase):
             self.assertIn(command, update)
         self.assertIn("BUILD_RUN_ID", update)
         self.assertIn("write-arch-port-build-info.py", update)
+        self.assertEqual(update.count("hashFiles('packages/**/PKGBUILD', 'kernel/SOURCE.lock')"), 2)
+        package_builder = (ROOT / "tools/build-packages.sh").read_text(encoding="utf-8")
+        self.assertIn('"$script_dir/stage-x810-runtime-firmware.sh"', package_builder)
         self.assertNotIn("name: x810-arch-packages", update)
         for marker in (
             "actions/cache/restore@",
@@ -189,6 +192,9 @@ class ArchWorkflowTests(unittest.TestCase):
         self.assertNotIn("x810-arch-packages", resolve)
         self.assertNotIn("x810-arch-packages", build)
         self.assertNotIn('X810_PREBUILT_PACKAGES: "1"', build)
+        self.assertIn('kernel_lock_digest="$(sha256sum kernel/SOURCE.lock', resolve)
+        self.assertIn('"$kernel_receipt_digest" "$kernel_lock_digest" "$bootstrap_lock_digest"', resolve)
+        self.assertEqual(build.count("hashFiles('packages/**/PKGBUILD', 'kernel/SOURCE.lock')"), 2)
         self.assertIn("Stage publication identity for the rootfs package build", build)
         self.assertIn("write-arch-port-build-info.py", build)
         self.assertIn("needs.plan.outputs.publication_run_id", build)

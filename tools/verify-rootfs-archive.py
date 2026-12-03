@@ -25,6 +25,7 @@ REQUIRED_PROFILE_PACKAGES = {
     "openssh", "sudo", "gdm", "gnome-shell", "gnome-session",
     "gnome-control-center", "gnome-terminal", "brave-bin", "bluez",
     "bluez-utils", "tuned-ppd", "dtc", "pipewire-jack", "noto-fonts", "tab-companion",
+    "evolution-data-server", "wireless-regdb", "rtkit",
 }
 FORBIDDEN_OPTIONAL_DESKTOP_PACKAGES = {"gnome-console", "gnome-boxes", "gnome-books"}
 REQUIRED_SYMLINK_TARGETS = {

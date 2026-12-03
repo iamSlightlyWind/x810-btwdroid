@@ -1,0 +1,7 @@
+[Unit]
+Description=Queue Qualcomm SSC recovery after the suspend transaction
+After=suspend.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl restart --no-block gts9wifi-wait-sensor-proxy.service

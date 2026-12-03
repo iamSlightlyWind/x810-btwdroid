@@ -32,6 +32,9 @@ PACKAGES = (
     "tuned-ppd",
     "dtc",
     "pipewire-jack",
+    "evolution-data-server",
+    "wireless-regdb",
+    "rtkit",
     "noto-fonts",
     "tab-companion",
 )

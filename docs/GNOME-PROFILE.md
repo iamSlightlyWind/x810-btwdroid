@@ -6,6 +6,8 @@ session, GDM, Settings, GNOME Terminal, Brave, Bluetooth, and Tab Companion.
 GDM and Bluetooth are enabled; GDM is not started during the build. The full
 `gnome` group is avoided to exclude optional applications with unresolved ARM
 dependencies; `gnome-console`, `gnome-boxes`, and `gnome-books` are omitted.
+The profile includes the calendar backend (not the Evolution app), RTKit for
+audio/display scheduling, and the kernel's wireless regulatory database.
 
 Tab Companion is built from the shared app source and uses distro adapters for
 native package operations. Its Arch package supplies the Arch-aware dualboot

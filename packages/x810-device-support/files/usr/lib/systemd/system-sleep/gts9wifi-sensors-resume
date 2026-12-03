@@ -20,7 +20,9 @@ case "$1" in
 			2>/dev/null || true
 		;;
 	post)
-		systemctl restart --no-block \
-			gts9wifi-wait-sensor-proxy.service || true
+		# sensorspd conflicts with suspend.target. Queue only the
+		# dispatcher here; it can start SSC once this transaction has
+		# reached suspend.target and can no longer be cancelled by it.
+		systemctl start --no-block gts9wifi-sensors-post-suspend.service
 		;;
 esac

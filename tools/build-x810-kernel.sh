@@ -84,7 +84,7 @@ docker run --rm \
     mkdir -p /x810-cache/dnf
     dnf -y "${repo_args[@]}" install make gcc clang lld llvm bc flex bison perl git \
       openssl openssl-devel elfutils-libelf-devel python3 tar xz zstd rpm-build \
-      ccache dtc findutils dwarves dracut cpio lz4 iproute gzip >/dev/null
+      ccache dtc findutils dwarves dracut cpio lz4 iproute gzip wireless-regdb >/dev/null
     mkdir -p /x810-cache/ccache-bin /x810-cache
     ln -sf "$(command -v ccache)" /x810-cache/ccache-bin/clang
     export PATH="/x810-cache/ccache-bin:$PATH"

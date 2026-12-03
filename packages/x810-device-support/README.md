@@ -7,6 +7,10 @@ restore, udev permissions, boot log and GTK rendering settings, the
 `wpa_supplicant` D-Bus policy, and the Qualcomm SSC sensor stack required for
 GNOME auto-rotation on this tablet.
 
+The package also supplies the exact X810 CYG1 Adreno 740 and Iris VPU firmware
+for driver requests after boot and during resume. The build uses the same pinned
+source and SHA-256 validators as the X810 boot image.
+
 The clean GNOME image profile enables the validated thermal limiter,
 `gts9wifi-device-control`, Bluetooth address provisioner, charge-limit restore,
 BlueZ, and `tuned-ppd` (the standard PowerProfiles D-Bus API backed by TuneD). The BT provisioner reads the native address

@@ -125,7 +125,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: work/makepkg/sources
-          key: x810-makepkg-port-${{ runner.arch }}-${{ hashFiles('packages/**/PKGBUILD') }}-v1
+          key: x810-makepkg-port-${{ runner.arch }}-${{ hashFiles('packages/**/PKGBUILD', 'kernel/SOURCE.lock') }}-v1
           restore-keys: x810-makepkg-port-${{ runner.arch }}-
 
       - name: Install Arch package build tools
@@ -229,7 +229,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: work/makepkg/sources
-          key: x810-makepkg-port-${{ runner.arch }}-${{ hashFiles('packages/**/PKGBUILD') }}-v1
+          key: x810-makepkg-port-${{ runner.arch }}-${{ hashFiles('packages/**/PKGBUILD', 'kernel/SOURCE.lock') }}-v1
       - name: Build the Tab Companion updater bundle
         run: |
           set -euo pipefail
@@ -476,6 +476,7 @@ jobs:
               echo "- Rootfs: rebuild from the pinned Arch Linux ARM bootstrap because Arch repositories are rolling."
             fi
             echo "- Kernel: build the pinned X810 kernel source and matching boot images/modules from kernel/SOURCE.lock."
+            echo "- Device-support firmware: the independent updater and rootfs package builds use the same kernel/SOURCE.lock."
             echo "- Release tag: \`$release_tag\` (keyed to the successful push identity for Tab Companion)."
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -598,10 +599,11 @@ jobs:
               raise SystemExit("kernel module digest is missing from the receipt")
           PY
           kernel_receipt_digest="$(sha256sum _ci/kernel/kernel.json | awk '{print $1}')"
+          kernel_lock_digest="$(sha256sum kernel/SOURCE.lock | awk '{print $1}')"
           bootstrap_lock_digest="$(sha256sum docs/ALARM-ROOTFS.lock | awk '{print $1}')"
           # The immutable source commit covers package recipes and pinned source
           # revisions; the rootfs job independently builds those packages.
-          rootfs_key="$(printf '%s\n%s\n%s\n' "$SOURCE_COMMIT" "$kernel_receipt_digest" "$bootstrap_lock_digest" | sha256sum | awk '{print $1}')"
+          rootfs_key="$(printf '%s\n' "$SOURCE_COMMIT" "$kernel_receipt_digest" "$kernel_lock_digest" "$bootstrap_lock_digest" | sha256sum | awk '{print $1}')"
           [[ "$rootfs_key" =~ ^[0-9a-f]{64}$ ]]
           echo "rootfs_key=$rootfs_key" >> "$GITHUB_OUTPUT"
           echo "rootfs_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
@@ -609,7 +611,7 @@ jobs:
           kernel_tag="$(python3 -c 'import json; print(json.load(open("_ci/kernel/kernel.json", encoding="utf-8"))["release_tag"])')"
           {
             echo "### Resolved Arch rootfs inputs"
-            echo "- Rootfs key: \`$rootfs_key\` (source commit including package recipes, kernel receipt and signed bootstrap lock; rolling repository transaction is intentionally not claimed reproducible)."
+            echo "- Rootfs key: \`$rootfs_key\` (source commit with package recipes, kernel receipt, kernel/firmware source lock, and signed bootstrap lock; rolling repository transaction is intentionally not claimed reproducible)."
             echo "- Rootfs action: **build** \`$RELEASE_TAG\`."
             echo "- Matching X810 kernel/modules and boot bundle: \`$kernel_tag\`."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -668,7 +670,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: work/makepkg/sources
-          key: x810-makepkg-rootfs-${{ runner.arch }}-${{ hashFiles('packages/**/PKGBUILD') }}-v1
+          key: x810-makepkg-rootfs-${{ runner.arch }}-${{ hashFiles('packages/**/PKGBUILD', 'kernel/SOURCE.lock') }}-v1
           restore-keys: x810-makepkg-rootfs-${{ runner.arch }}-
 
       - name: Install rootfs build tools
@@ -772,7 +774,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: work/makepkg/sources
-          key: x810-makepkg-rootfs-${{ runner.arch }}-${{ hashFiles('packages/**/PKGBUILD') }}-v1
+          key: x810-makepkg-rootfs-${{ runner.arch }}-${{ hashFiles('packages/**/PKGBUILD', 'kernel/SOURCE.lock') }}-v1
 
       - name: Checksum the verified rootfs release assets
         run: |
