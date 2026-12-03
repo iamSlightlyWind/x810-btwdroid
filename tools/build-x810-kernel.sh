@@ -82,9 +82,12 @@ docker run --rm \
       --setopt=x810-updates-snapshot.gpgcheck=1 \
       --enablerepo=x810-fedora-snapshot --enablerepo=x810-updates-snapshot)
     mkdir -p /x810-cache/dnf
+    # Keep the CLI and shared library on the same compose as the toolchain.
+    dnf -y "${repo_args[@]}" distro-sync zstd libzstd >/dev/null
     dnf -y "${repo_args[@]}" install make gcc clang lld llvm bc flex bison perl git \
       openssl openssl-devel elfutils-libelf-devel python3 tar xz zstd rpm-build \
       ccache dtc findutils dwarves dracut cpio lz4 iproute gzip wireless-regdb >/dev/null
+    zstd --version
     mkdir -p /x810-cache/ccache-bin /x810-cache
     ln -sf "$(command -v ccache)" /x810-cache/ccache-bin/clang
     export PATH="/x810-cache/ccache-bin:$PATH"
