@@ -2,7 +2,7 @@
 # Windstation image package wrapper around Tab Companion's existing Arch source.
 pkgname=tab-companion
 pkgver=1.4.2
-pkgrel=8
+pkgrel=9
 pkgdesc='Samsung Galaxy tablet S Pen, keyboard and hardware companion'
 arch=('any')
 url='https://github.com/iamSlightlyWind/tab-companion'
@@ -22,7 +22,7 @@ depends=(
 )
 makedepends=('git')
 source=(
-  "tab-companion::git+https://github.com/iamSlightlyWind/tab-companion.git#commit=a99dad258ba862011b387d000cbd18eaeb144224"
+  "tab-companion::git+https://github.com/iamSlightlyWind/tab-companion.git#commit=c5b6f4e08e113f38fc4684c427c378faa3bb7e80"
 )
 sha256sums=('SKIP')
 
@@ -30,7 +30,7 @@ build() {
   cd "$srcdir/tab-companion"
   APP_BUILD_RUN_ID=0 \
     APP_BUILD_RUN_NUMBER=0 \
-    APP_BUILD_HEAD_SHA=a99dad258ba862011b387d000cbd18eaeb144224 \
+    APP_BUILD_HEAD_SHA=c5b6f4e08e113f38fc4684c427c378faa3bb7e80 \
     APP_BUILD_BRANCH=windstation-image \
     bash ports/fedora-x810/tools/build-tab-companion-x810-bundle.sh
 }
