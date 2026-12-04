@@ -1,6 +1,6 @@
 format=1
 kernel_repository=https://github.com/iamSlightlyWind/x810-fedroid.git
-kernel_commit=9676a545d76f035003c29db154c2b8e9e002195d
+kernel_commit=eb72438ad357a84ebd350c0553da260a4a600f4b
 firmware_repository=https://github.com/Azkali/gts9wifi-firmware.git
 firmware_commit=3f6fff46e09fa359005653c2027d12525ec192ee
 kernel_release=7.2.0-gts9wifi
