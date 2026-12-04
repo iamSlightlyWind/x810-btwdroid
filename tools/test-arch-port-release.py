@@ -114,6 +114,50 @@ class ArchPortReleaseTests(unittest.TestCase):
             self.assertTrue((release_dir / "SHA256SUMS").read_text().find("update.zip") >= 0)
             self.assertEqual((release_dir / "update.zip").read_bytes(), update.read_bytes())
 
+    def test_full_update_contains_matching_support_modules_and_boot_payloads(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            update, *_ = self.make_update_zip(root)
+            kernel = root / "kernel"
+            kernel.mkdir()
+            modules = kernel / "modules.tar.gz"
+            modules.write_bytes(b"modules")
+            receipt = {"kernel_release": "7.2.0-gts9wifi", "boot_images": {}}
+            expected = {"modules.tar.gz": b"modules"}
+            with tarfile.open(kernel / "boot-images.tar.gz", "w:gz") as archive:
+                for name in ("boot", "init_boot", "vendor_boot", "dtbo"):
+                    filename = name + ".img"
+                    data = expected[filename] = filename.encode()
+                    member = tarfile.TarInfo("boot/" + filename)
+                    member.size = len(data)
+                    archive.addfile(member, io.BytesIO(data))
+                    receipt["boot_images"][name] = {
+                        "size_bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+                    }
+            (kernel / "kernel.json").write_text(json.dumps(receipt))
+            (kernel / "SHA256SUMS").write_text("".join(
+                f"{assembler.sha256_file(path)}  {path.name}\n" for path in sorted(kernel.iterdir())
+            ))
+            output = root / "complete.zip"
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                assembler.wrap_kernel_update(update, kernel, {}, output)
+            assembler.wrap_kernel_update(update, kernel, receipt, output)
+            with zipfile.ZipFile(update) as source:
+                meta = json.loads(source.read("tab-companion-update.json"))
+                expected["support.pkg.tar.zst"] = source.read(meta["assets"][0]["name"])
+            with zipfile.ZipFile(output) as outer:
+                meta = json.loads(outer.read("tab-companion-update.json"))
+                asset, = meta["assets"]
+                self.assertEqual(asset["format"], "x810-arch-transaction")
+                payload = outer.read(asset["name"])
+                self.assertEqual(asset["sha256"], hashlib.sha256(payload).hexdigest())
+                with zipfile.ZipFile(io.BytesIO(payload)) as inner:
+                    self.assertEqual(set(inner.namelist()), {*expected, "transaction.json"})
+                    records = json.loads(inner.read("transaction.json"))["files"]
+                    for name, content in expected.items():
+                        self.assertEqual(inner.read(name), content)
+                        self.assertEqual(records[name]["sha256"], hashlib.sha256(content).hexdigest())
+
     def test_port_build_info_rejects_invalid_provenance(self):
         with tempfile.TemporaryDirectory() as temporary, self.assertRaisesRegex(ValueError, "commit"):
             build_info.write_build_info(

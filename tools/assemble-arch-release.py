@@ -82,9 +82,54 @@ def validate_update_bundle(path: Path, *, run_id: int, run_number: int,
     return name, size, digest
 
 
+def wrap_kernel_update(old_zip, kernel_dir, expected_kernel, destination):
+    """Join independently built support and kernel artifacts at publication."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as work, zipfile.ZipFile(old_zip) as old:
+        tmp = Path(work)
+        receipt = json.loads((kernel_dir / "kernel.json").read_text())
+        if receipt != expected_kernel or receipt.get("kernel_release") != "7.2.0-gts9wifi":
+            raise ValueError("Kernel artifact does not match the published rootfs")
+        import subprocess
+        subprocess.run(["sha256sum", "--strict", "-c", "SHA256SUMS"], cwd=kernel_dir, check=True)
+        metadata = json.loads(old.read("tab-companion-update.json"))
+        asset, = metadata["assets"]
+        paths = {"support.pkg.tar.zst": tmp / "support.pkg.tar.zst",
+                 "modules.tar.gz": kernel_dir / "modules.tar.gz"}
+        with old.open(asset["name"]) as source, paths["support.pkg.tar.zst"].open("xb") as output:
+            shutil.copyfileobj(source, output)
+        import tarfile
+        with tarfile.open(kernel_dir / "boot-images.tar.gz", "r:gz") as boot:
+            for name in ("boot", "init_boot", "vendor_boot", "dtbo"):
+                filename = name + ".img"
+                record = receipt["boot_images"][name]
+                member = boot.getmember("boot/" + filename)
+                if not member.isfile() or member.size != record["size_bytes"]:
+                    raise ValueError("Missing or invalid verified boot image")
+                paths[filename] = tmp / filename
+                with boot.extractfile(member) as source, paths[filename].open("xb") as output:
+                    shutil.copyfileobj(source, output)
+                if sha256_file(paths[filename]) != record["sha256"]:
+                    raise ValueError("Boot image checksum does not match kernel receipt")
+        inner = tmp / "x810-arch-transaction.zip"
+        files = {name: {"size": path.stat().st_size, "sha256": sha256_file(path)}
+                 for name, path in paths.items()}
+        with zipfile.ZipFile(inner, "w", zipfile.ZIP_DEFLATED, compresslevel=3) as archive:
+            for name, path in paths.items():
+                archive.write(path, name)
+            archive.writestr("transaction.json", json.dumps(
+                {"schema_version": 1, "kernel_release": receipt["kernel_release"], "files": files}))
+        asset.update(name=inner.name, format="x810-arch-transaction",
+                     size=inner.stat().st_size, sha256=sha256_file(inner))
+        with zipfile.ZipFile(destination, "w") as archive:
+            archive.write(inner, inner.name)
+            archive.writestr("tab-companion-update.json", json.dumps(metadata))
+        return asset["size"], asset["sha256"]
+
+
 def assemble(release_dir: Path, update_zip: Path, *, tag: str, run_id: int,
              run_number: int, commit: str, branch: str, input_key: str,
-             port_version: str) -> dict:
+             port_version: str, kernel_dir: Path | None = None) -> dict:
     if not re.fullmatch(r"x810-arch-build-[0-9]+", tag):
         raise ValueError("release tag is invalid")
     if run_id < 1 or run_number < 1 or not COMMIT.fullmatch(commit) or branch != "main":
@@ -115,11 +160,13 @@ def assemble(release_dir: Path, update_zip: Path, *, tag: str, run_id: int,
         update_zip, run_id=run_id, run_number=run_number, commit=commit, branch=branch,
         port_version=port_version,
     )
-    update_size = update_zip.stat().st_size
-    update_digest = sha256_file(update_zip)
     destination = release_dir / "update.zip"
-    if update_zip.resolve() != destination.resolve():
+    if kernel_dir is not None:
+        wrap_kernel_update(update_zip, kernel_dir, manifest["kernel"], destination)
+    elif update_zip.resolve() != destination.resolve():
         shutil.copyfile(update_zip, destination)
+    update_size = destination.stat().st_size
+    update_digest = sha256_file(destination)
     root_asset = {"name": rootfs.name, "size_bytes": rootfs.stat().st_size,
                   "sha256": root_record["sha256"]}
     update_asset = {"name": "update.zip", "size_bytes": update_size,
@@ -145,6 +192,7 @@ def assemble(release_dir: Path, update_zip: Path, *, tag: str, run_id: int,
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--release-dir", type=Path, required=True)
+    parser.add_argument("--kernel-dir", type=Path)
     parser.add_argument("--update-zip", type=Path, required=True)
     parser.add_argument("--tag", required=True)
     parser.add_argument("--run-id", type=int, required=True)
@@ -158,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
         manifest = assemble(
             args.release_dir, args.update_zip, tag=args.tag, run_id=args.run_id,
             run_number=args.run_number, commit=args.commit, branch=args.branch,
-            input_key=args.input_key, port_version=args.port_version,
+            input_key=args.input_key, port_version=args.port_version, kernel_dir=args.kernel_dir,
         )
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as error:
         parser.error(str(error))

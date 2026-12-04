@@ -1,10 +1,10 @@
 # Source provenance for the Windstation image PKGBUILD.
 source_repository=https://github.com/iamSlightlyWind/tab-companion
 source_ref=main
-source_commit=725dc9d61fa91a54b26c47eb70715580f128080e
+source_commit=a3abe2e02f429afb1519c376342ade2ebf2927e2
 source_version=1.4.2
 source_verified_remote_head=2026-12-04
 upstream_arch_template=packaging/arch/PKGBUILD.in
-upstream_arch_template_sha256=c6e579d224a9b50d9ec49e918276743ef6f8a72c87a4f68e90548094c5aaa220
+upstream_arch_template_sha256=aa0617b235480c13a6260b7271aaf070bd59e46ba2fd9d90bcc209b02841b18d
 upstream_install_hook=packaging/arch/tab-companion.install
 upstream_install_hook_sha256=1851eb14dbfb57b975af85a2151d181ab59c30106698d7269d4c3d3a5d82b1e1

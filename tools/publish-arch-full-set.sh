@@ -56,7 +56,7 @@ python3 tools/verify-rootfs-archive.py "$release_dir/rootfs.tar.zst" \
   --expected-support-package-version "$support_package_version"
 [[ "$REL" == "x810-arch-build-$PUBLICATION_RUN_ID" ]]
 python3 tools/assemble-arch-release.py \
-  --release-dir "$release_dir" --update-zip "$PORT_UPDATE_ZIP" \
+  --release-dir "$release_dir" --update-zip "$PORT_UPDATE_ZIP" --kernel-dir _ci/kernel \
   --tag "$REL" --run-id "$PUBLICATION_RUN_ID" \
   --run-number "$PUBLICATION_RUN_NUMBER" --commit "$SOURCE_COMMIT" \
   --branch "$SOURCE_BRANCH" --input-key "$EXPECTED_INPUT_KEY" --port-version "$PORT_VERSION"
