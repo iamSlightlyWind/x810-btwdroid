@@ -5,14 +5,11 @@ on:
     branches: [main]
     paths:
       - "PORT_VERSION"
-      - "README.md"
-      - "LICENSE"
       - "rootfs/**"
-      - "docs/**"
+      - "docs/ALARM-ROOTFS.lock"
       - "packages/**"
       - "kernel/**"
       - "tools/**"
-      - ".gitignore"
       - ".github/workflows/x810-arch.yml"
   workflow_dispatch:
     inputs:
@@ -262,6 +259,7 @@ jobs:
       branch: ${{ needs.publication_identity.outputs.branch }}
       port_version: ${{ steps.plan.outputs.port_version }}
       reuse_release: ${{ steps.plan.outputs.reuse_release }}
+      kernel_key: ${{ steps.plan.outputs.kernel_key }}
     steps:
       - name: Check out the workflow commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -477,7 +475,10 @@ jobs:
               fi
             fi
           fi
+          kernel_key="${{ hashFiles('kernel/SOURCE.lock', 'tools/build-x810-kernel.sh', 'tools/apply-arm64-u128-backport.py', 'tools/verify-x810-arch-kernel-payload.py', 'tools/fetch-x810-kernel.py') }}"
+          [[ "$kernel_key" =~ ^[0-9a-f]{64}$ ]]
           {
+            echo "kernel_key=$kernel_key"
             echo "release_tag=$release_tag"
             echo "port_version=$port_version"
             echo "reuse_release=$reuse_release"
@@ -488,10 +489,16 @@ jobs:
             if [[ "$reuse_release" == true ]]; then
               echo "- Complete release: inputs and checksums match the latest published release; **reuse \`$release_tag\` and skip every build**."
             else
-              echo "- Complete release: no verified match (or rebuild requested); build the updater, kernel, and rootfs."
+              echo "- Complete release: no verified match (or rebuild requested); prepare the updater and rootfs; resolve the matching kernel separately."
               echo "- Rootfs: rebuild from the pinned Arch Linux ARM bootstrap because Arch repositories are rolling."
             fi
-            echo "- Kernel: build the pinned X810 kernel source and matching boot images/modules from kernel/SOURCE.lock."
+            if [[ "$reuse_release" != true ]]; then
+              if [[ "$FORCE_REBUILD" == true ]]; then
+                echo "- Kernel: forced rebuild."
+              else
+                echo "- Kernel: reuse the verified cached boot images/modules for \`$kernel_key\`; compile only if missing or invalid."
+              fi
+            fi
             echo "- Device-support firmware: the independent updater and rootfs package builds use the same kernel/SOURCE.lock."
             echo "- Release tag: \`$release_tag\` (keyed to the successful push identity for Tab Companion)."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -509,21 +516,61 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Restore the finished kernel modules and boot images
+        id: restore_kernel_artifact
+        if: inputs.rebuild != true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: _ci/kernel
+          key: x810-arch-kernel-artifact-v1-${{ runner.arch }}-${{ needs.plan.outputs.kernel_key }}
+
+      - name: Verify restored kernel artifact
+        id: cached_kernel
+        env:
+          CACHE_HIT: ${{ steps.restore_kernel_artifact.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          reused=false
+          expected_commit="$(sed -n 's/^kernel_commit=//p' kernel/SOURCE.lock)"
+          if [[ "$CACHE_HIT" == true ]]; then
+            if (cd _ci/kernel &&
+                sha256sum --strict --check SHA256SUMS &&
+                cmp -s <(awk '{print $2}' SHA256SUMS | sort) \
+                  <(printf '%s\n' boot-images.tar.gz kernel.json modules.tar.gz) &&
+                [[ -s modules.tar.gz && -s boot-images.tar.gz ]] &&
+                jq -e --arg commit "$expected_commit" --arg release "$KVER" \
+                  '.schema_version == 1 and .source_commit == $commit and .kernel_release == $release' kernel.json >/dev/null); then
+              reused=true
+            else
+              echo "::warning::Cached kernel artifact failed validation; rebuilding."
+              rm -f _ci/kernel/{kernel.json,modules.tar.gz,boot-images.tar.gz,SHA256SUMS}
+            fi
+          fi
+          echo "reused=$reused" >> "$GITHUB_OUTPUT"
+          if [[ "$reused" == true ]]; then
+            echo "Kernel action: reused verified modules and boot images." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Kernel action: build modules and boot images." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Restore pinned kernel source, compiler and DNF caches
+        if: steps.cached_kernel.outputs.reused != 'true'
         id: restore_kernel_cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: cache/kernel-build
-          key: x810-arch-kernel-${{ runner.arch }}-${{ hashFiles('kernel/SOURCE.lock') }}
+          key: x810-arch-kernel-${{ runner.arch }}-${{ needs.plan.outputs.kernel_key }}
           restore-keys: |
             x810-arch-kernel-${{ runner.arch }}-
 
       - name: Install kernel RPM extraction tools
+        if: steps.cached_kernel.outputs.reused != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install --yes cpio rpm
 
       - name: Build and verify the pinned X810 kernel and boot set
+        if: steps.cached_kernel.outputs.reused != 'true'
         run: |
           set -euo pipefail
           bash -n tools/build-x810-kernel.sh
@@ -535,7 +582,7 @@ jobs:
 
       - name: Finalize kernel cache after build attempt
         id: finalize_kernel_cache
-        if: ${{ always() && !cancelled() }}
+        if: ${{ always() && !cancelled() && steps.cached_kernel.outputs.reused != 'true' }}
         run: |
           set -euo pipefail
           mkdir -p cache/kernel-build
@@ -547,11 +594,18 @@ jobs:
           fi
 
       - name: Save kernel source, compiler and DNF caches
-        if: ${{ always() && !cancelled() && steps.restore_kernel_cache.outputs.cache-hit != 'true' && steps.finalize_kernel_cache.outcome == 'success' && steps.finalize_kernel_cache.outputs.has_cache == 'true' }}
+        if: ${{ always() && !cancelled() && steps.cached_kernel.outputs.reused != 'true' && steps.restore_kernel_cache.outputs.cache-hit != 'true' && steps.finalize_kernel_cache.outcome == 'success' && steps.finalize_kernel_cache.outputs.has_cache == 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: cache/kernel-build
-          key: x810-arch-kernel-${{ runner.arch }}-${{ hashFiles('kernel/SOURCE.lock') }}
+          key: x810-arch-kernel-${{ runner.arch }}-${{ needs.plan.outputs.kernel_key }}
+
+      - name: Save the finished kernel modules and boot images
+        if: success() && inputs.rebuild != true && steps.restore_kernel_artifact.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: _ci/kernel
+          key: ${{ steps.restore_kernel_artifact.outputs.cache-primary-key }}
 
       - name: Hand the verified module artifact to the rootfs job
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1 (Node.js 24)

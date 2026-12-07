@@ -243,6 +243,16 @@ class ArchWorkflowTests(unittest.TestCase):
         self.assertIn('X810_PREBUILT_KERNEL_MODULES: "1"', build)
         self.assertIn("Arch repositories are rolling", self.text)
 
+    def test_unchanged_kernel_restores_finished_payload_before_compile(self):
+        plan = self.text.split("  plan:\n", 1)[1].split("  build_kernel:\n", 1)[0]
+        kernel = self.text.split("  build_kernel:\n", 1)[1].split("  resolve_rootfs:\n", 1)[0]
+        self.assertIn("kernel_key: ${{ steps.plan.outputs.kernel_key }}", plan)
+        self.assertIn("x810-arch-kernel-artifact-v1-${{ runner.arch }}-${{ needs.plan.outputs.kernel_key }}", kernel)
+        self.assertIn("sha256sum --strict --check SHA256SUMS", kernel)
+        self.assertIn("if: inputs.rebuild != true", kernel)
+        compile_step = kernel.split("name: Build and verify the pinned X810 kernel and boot set", 1)[1]
+        self.assertIn("if: steps.cached_kernel.outputs.reused != 'true'", compile_step.split("run:", 1)[0])
+
     def test_kernel_job_builds_locked_source_and_caches_reproducible_inputs(self):
         kernel = self.text.split("  build_kernel:\n", 1)[1].split("  resolve_rootfs:\n", 1)[0]
         self.assertIn("runs-on: ubuntu-24.04-arm", kernel)
