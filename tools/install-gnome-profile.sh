@@ -100,6 +100,7 @@ desktop_packages=(
     gnome-keyring
     gnome-control-center
     gnome-terminal
+    vulkan-freedreno
     evolution-data-server
     bluez
     bluez-utils
@@ -211,7 +212,7 @@ path.write_text(updated, encoding="utf-8")
 PY
 
 for package in x810-device-support zram-generator gdm gnome-shell gnome-session gnome-keyring gnome-control-center \
-    gnome-terminal evolution-data-server brave-bin bluez bluez-utils wireless-regdb tuned-ppd dtc \
+    gnome-terminal vulkan-freedreno evolution-data-server brave-bin bluez bluez-utils wireless-regdb tuned-ppd dtc \
     alsa-ucm-conf alsa-utils pipewire pipewire-audio pipewire-alsa pipewire-jack pipewire-pulse \
     wireplumber rtkit noto-fonts tab-companion; do
     "$script_dir/pacman-target.sh" --builder-mode -Q "$package" >/dev/null \

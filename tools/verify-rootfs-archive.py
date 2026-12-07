@@ -23,7 +23,7 @@ LINUX_BOOT_IMAGE_SIZES = {
 REQUIRED_PROFILE_PACKAGES = {
     "x810-device-support", "zram-generator", "networkmanager", "wpa_supplicant",
     "openssh", "sudo", "gdm", "gnome-shell", "gnome-session",
-    "gnome-control-center", "gnome-terminal", "brave-bin", "bluez",
+    "gnome-control-center", "gnome-terminal", "vulkan-freedreno", "brave-bin", "bluez",
     "bluez-utils", "tuned-ppd", "dtc", "pipewire-jack", "noto-fonts", "tab-companion",
     "evolution-data-server", "wireless-regdb", "rtkit",
 }

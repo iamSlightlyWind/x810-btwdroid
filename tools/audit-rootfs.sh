@@ -85,7 +85,7 @@ podman --root "$podman_root" --runroot "$podman_runroot" --storage-driver=vfs \
     audit_check "optional GNOME applications are absent" no_optional_apps
     audit_check "GNOME, browser, Bluetooth, and Tab Companion packages are installed" \
       target /usr/bin/pacman -Q gdm gnome-shell gnome-session gnome-control-center \
-      gnome-terminal evolution-data-server brave-bin bluez bluez-utils wireless-regdb tuned-ppd dtc \
+      gnome-terminal vulkan-freedreno evolution-data-server brave-bin bluez bluez-utils wireless-regdb tuned-ppd dtc \
       pipewire-jack rtkit noto-fonts tab-companion
     if target /usr/bin/pacman -Q linux-aarch64 >/dev/null 2>&1; then
       audit_fail "generic linux-aarch64 kernel package must not be installed"

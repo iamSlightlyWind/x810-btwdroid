@@ -26,6 +26,7 @@ PACKAGES = (
     "gnome-session",
     "gnome-control-center",
     "gnome-terminal",
+    "vulkan-freedreno",
     "brave-bin",
     "bluez",
     "bluez-utils",
