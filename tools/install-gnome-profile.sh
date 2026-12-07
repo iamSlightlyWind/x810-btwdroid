@@ -185,6 +185,13 @@ systemctl --root="$rootfs" enable gdm.service >/dev/null
 systemctl --root="$rootfs" enable bluetooth.service >/dev/null
 systemctl --root="$rootfs" enable getty@tty3.service >/dev/null
 systemctl --root="$rootfs" enable tuned.service tuned-ppd.service >/dev/null
+systemctl --root="$rootfs" enable systemd-oomd.service >/dev/null
+# Monitor desktop apps, not the GNOME session or the entire user slice.
+install -d -m 0755 "$rootfs/etc/systemd/user/app.slice.d"
+cat >"$rootfs/etc/systemd/user/app.slice.d/60-x810-oomd.conf" <<'EOF'
+[Slice]
+ManagedOOMMemoryPressure=kill
+EOF
 systemctl --root="$rootfs" enable x810-thermal-limit.service >/dev/null
 systemctl --root="$rootfs" enable gts9wifi-device-control.service >/dev/null
 systemctl --root="$rootfs" enable gts9wifi-bt-provision.service >/dev/null
@@ -249,7 +256,7 @@ ln -sfn /usr/lib/systemd/user/gnome-keyring-daemon.socket \
     "$rootfs/etc/systemd/user/sockets.target.wants/gnome-keyring-daemon.socket"
 [[ -f "$rootfs/usr/lib/systemd/system/bluetooth.service" ]] \
     || die "BlueZ package did not install bluetooth.service"
-for unit in tuned.service tuned-ppd.service x810-thermal-limit.service gts9wifi-device-control.service \
+for unit in tuned.service tuned-ppd.service systemd-oomd.service x810-thermal-limit.service gts9wifi-device-control.service \
     gts9wifi-bt-provision.service x810-charge-limit.service gts9wifi-android-parts.service \
     vendor.mount vendor-firmware_mnt.mount vendor-dsp.mount mnt-vendor-persist.mount \
     gts9wifi-wait-sensor-proxy.timer gts9wifi-audio-session.timer \
