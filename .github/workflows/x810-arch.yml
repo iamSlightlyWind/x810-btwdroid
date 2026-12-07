@@ -268,6 +268,22 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check that the pinned Tab Companion source is published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          lock=packages/tab-companion/SOURCE.lock
+          commit="$(sed -n 's/^source_commit=//p' "$lock")"
+          branch="$(sed -n 's/^source_ref=//p' "$lock")"
+          repo="$(sed -n 's|^source_repository=https://github.com/||p' "$lock")"
+          [[ "$commit" =~ ^[0-9a-f]{40}$ && "$branch" == main && "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
+          grep -Fq "git+https://github.com/$repo.git#commit=$commit" packages/tab-companion/PKGBUILD
+          if ! gh api "repos/$repo/compare/$commit...$branch" --jq .status | grep -Ex 'identical|ahead'; then
+            echo "::error::Tab Companion commit $commit is not reachable from $repo:$branch. Publish it before building Arch."
+            exit 1
+          fi
+
       - name: Run lightweight planner and rootfs integrity tests
         run: |
           set -euo pipefail
