@@ -13,7 +13,7 @@ Status key: ✅ confirmed on the tablet · 🟡 partial, limited, or awaiting a 
 
 | Component | Status | X810 status |
 |---|:---:|---|
-| Display | ✅ | 2800×1752 AMOLED panel initializes at boot; recovery runs before GDM |
+| Display | ✅ | 2800×1752 AMOLED panel initializes at boot |
 | Desktop | ✅ | GDM, GNOME on Wayland |
 | GPU / rendering | ✅ | Adreno 740 hardware acceleration |
 | Touchscreen | ✅ | FTS1BA90A touch aligns across the 2800×1752 panel |
@@ -23,12 +23,12 @@ Status key: ✅ confirmed on the tablet · 🟡 partial, limited, or awaiting a 
 | Bluetooth | ✅ | Mouse and earbuds tested working |
 | Speakers | ✅ | Built-in speakers play audio through the X810 AudioReach/UCM and PipeWire setup |
 | OS keyring | ✅ | GNOME Keyring Secret Service is installed, socket-activated, and integrated with GDM PAM |
-| Microphones | 🟡 | Same shared ALSA/UCM/ADSP path; Arch capture not yet verified |
+| Microphones | ✅ | Mic works |
 | Cameras | ✅ | Both cameras work |
 | Hardware video decode | ✅ | Verified working and recognizable by Moonlight |
 | Qualcomm NPU / HTP | ❌ | CDSP remains disabled; no Linux QNN/HTP runtime is integrated |
 | Motion sensors / auto-rotation | ✅ | Motion sensors work with GNOME auto-rotate |
-| Battery / charging | 🟡 | Finicky. Direct charging works, but USB hub power passthrough charges slowly and may not charge. Charging bypass doesn't work |
+| Battery / charging | ✅ | Works, supports both USB PD and PPS |
 | Fast Charging | ✅ | PD and PPS negotiate correctly; requires enabling fast charging in Tab Companion |
 | USB-C / powered USB hub | ✅ | USB devices work |
 | External monitor | ✅ | HDMI/Type-C monitors work |
