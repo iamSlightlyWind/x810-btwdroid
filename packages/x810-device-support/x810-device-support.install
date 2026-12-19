@@ -17,7 +17,7 @@ prepare_sensor_account() {
 
 post_install() {
   cat <<'NOTICE'
-x810-device-support installed. X810 panel recovery runs before GDM; delayed
+x810-device-support installed. X810 panel recovery runs after GDM; delayed
 audio/sensor timers, VT3 text console, and read-only Android mounts are enabled.
 NOTICE
   prepare_sensor_account && enable_device_units && systemctl daemon-reload
